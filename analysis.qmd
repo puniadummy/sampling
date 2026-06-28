@@ -1,0 +1,93 @@
+---
+title: "Sampling"
+author: "Dhruv Punia"
+format: html
+execute:
+  echo: false
+---
+
+```{r}
+#| label: setup
+#| message: false
+library(tidyverse)
+library(primer.data)
+```
+
+# Sampling
+
+This Quarto document was created for the sampling repository.
+
+```{r}
+shaming
+```
+
+```{r}
+#| cache: true
+set.seed(10)
+
+samples <- tibble(draw = 1:1000) |>
+  mutate(
+    sample = map(draw, ~ slice_sample(shaming, n = 50)),
+    sample_mean = map_dbl(sample, ~ mean(.x$age, na.rm = TRUE)),
+    sample_se = map_dbl(sample, ~ sd(.x$age, na.rm = TRUE) / sqrt(nrow(.x))),
+    lower = sample_mean - 1.96 * sample_se,
+    upper = sample_mean + 1.96 * sample_se
+  ) |>
+  select(-sample)
+```
+
+```{r}
+truth <- mean(shaming$age, na.rm = TRUE)
+mean(samples$lower < truth & samples$upper > truth)
+```
+
+```{r}
+samples |>
+  slice_head(n = 100) |>
+  ggplot(aes(y = draw)) +
+  geom_segment(aes(x = lower, xend = upper, yend = draw), linewidth = 0.5) +
+  geom_point(aes(x = sample_mean), size = 1) +
+  geom_vline(xintercept = truth, linetype = "dashed", color = "red") +
+  theme_minimal() +
+  labs(
+    title = "Confidence intervals for the sample mean",
+    subtitle = "Most intervals cover the population truth, showing the about 95% rule in action.",
+    caption = "Data: primer.data",
+    x = "Sample mean age (years)",
+    y = "Sample number"
+  )
+```
+
+```{r}
+#| cache: true
+set.seed(10)
+
+biased_samples <- tibble(draw = 1:1000) |>
+  mutate(
+    sample = map(draw, ~ shaming |>
+      mutate(weight = if_else(age > 40, 3, 1)) |>
+      slice_sample(n = 50, weight_by = weight)),
+    sample_mean = map_dbl(sample, ~ mean(.x$age, na.rm = TRUE)),
+    sample_se = map_dbl(sample, ~ sd(.x$age, na.rm = TRUE) / sqrt(nrow(.x))),
+    lower = sample_mean - 1.96 * sample_se,
+    upper = sample_mean + 1.96 * sample_se
+  ) |>
+  select(-sample)
+```
+
+```{r}
+truth <- mean(shaming$age, na.rm = TRUE)
+mean(biased_samples$lower < truth & biased_samples$upper > truth)
+
+biased_samples |>
+  ggplot(aes(x = sample_mean)) +
+  geom_density() +
+  geom_vline(xintercept = truth, linetype = "dashed", color = "red") +
+  geom_vline(xintercept = mean(biased_samples$sample_mean), color = "black") +
+  theme_minimal() +
+  labs(
+    title = "Density of biased sample means",
+    x = "Sample mean age (years)",
+    y = "Density"
+  )
+```
